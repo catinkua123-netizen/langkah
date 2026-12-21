@@ -24,6 +24,15 @@
   input{width:90px;padding:8px;font-size:1rem;border:1px solid var(--hijau);border-radius:8px}
   ul{list-style:none;padding:0;text-align:left}
   li{display:flex;justify-content:space-between;padding:12px 4px;border-bottom:1px solid var(--muda)}
+  .kotak{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}
+  .kotak div,section{background:#fff;border-radius:14px;padding:12px}
+  .kotak b{display:block;font-size:1.4rem}
+  section{margin:14px 0;text-align:left;line-height:1.5}
+  h2{font-size:1.05rem;margin:0 0 8px}
+  progress{width:100%;height:14px;accent-color:var(--hijau)}
+  #grafik{display:flex;align-items:flex-end;gap:6px;height:130px}
+  #grafik div{flex:1;text-align:center;font-size:.7rem}
+  #grafik i{display:block;background:var(--hijau);border-radius:6px 6px 0 0}
 </style>
 </head>
 <body>
@@ -36,11 +45,29 @@
     <button id="mulai" disabled>Mulai</button>
     <button id="reset" class="kedua" disabled>Reset</button>
   </div>
+  <div class="kotak">
+    <div><b id="jarak">0</b>km (perkiraan)</div>
+    <div><b id="kalori">0</b>kkal (perkiraan)</div>
+    <div><b id="menit">0</b>menit berjalan</div>
+    <div><b id="irama">0</b>langkah per menit</div>
+  </div>
   <div id="pesan"></div>
+  <section><h2>Target minggu ini (Senin–Minggu)</h2>
+    <progress id="pm" max="100" value="0"></progress><div id="teksMinggu"></div></section>
+  <section><h2>Standar WHO minggu ini</h2>
+    <progress id="who" max="150" value="0"></progress>
+    <div id="teksWho"></div></section>
+  <section><h2>Grafik 7 hari</h2><div id="grafik"></div><p id="ringkas"></p></section>
   <p><label>Kepekaan <select id="peka">
     <option value="0.9">Rendah</option><option value="0.6" selected>Sedang</option><option value="0.35">Tinggi</option>
   </select></label></p>
-  <label>Target harian <input id="target" type="number" min="100" step="100" value="1200"></label>
+  <input id="target" type="hidden" value="8000">
+  <h2>Data tubuh</h2>
+    <label>Tanggal lahir <input id="lahir" type="text" inputmode="numeric" maxlength="10" placeholder="280582" style="width:130px"></label><br><br>
+    <label>Berat (kg) <input id="berat" type="number" inputmode="numeric"></label><br><br>
+    <label>Tinggi (cm) <input id="tinggi" type="number" inputmode="numeric"></label><br><br>
+    <p id="saran"></p></section>
+  <p><small>Aplikasi ini alat bantu, bukan alat medis. Hentikan jalan dan periksa ke dokter jika nyeri dada, sesak, atau pusing.</small></p>
   <h2>Riwayat harian</h2>
   <ul id="riwayat"></ul>
 </main>
@@ -63,7 +90,93 @@ function cekGantiHari() {
   tampil();
 }
 
+let waktu = {}, jedaAkhir = [];
+try { waktu = JSON.parse(localStorage.getItem('waktu')) || {}; } catch (e) {}
+
+function kunciTanggal(mundur) {
+  const d = new Date(Date.now() - mundur * 86400000), dua = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + dua(d.getMonth() + 1) + '-' + dua(d.getDate());
+}
+
+function catatWaktu(jeda) {
+  if (jeda >= 2000) { jedaAkhir = []; return; }
+  const w = waktu[hari] || (waktu[hari] = {jalan: 0, cepat: 0});
+  w.jalan += jeda / 1000;
+  jedaAkhir = jedaAkhir.concat(jeda).slice(-6);
+  if (irama() >= 100) w.cepat += jeda / 1000;
+}
+
+function irama() {
+  return jedaAkhir.length ? Math.round(60000 * jedaAkhir.length / jedaAkhir.reduce((a, b) => a + b)) : 0;
+}
+
+function tampilSehat(target) {
+  const berat = Number($('berat').value) || 60, tinggi = Number($('tinggi').value) || 160;
+  const km = langkah * tinggi * 0.414 / 100000;
+  const w = waktu[hari] || {jalan: 0};
+  const angka = (x, d) => x.toLocaleString('id-ID', {maximumFractionDigits: d});
+  $('jarak').textContent = angka(km, 2);
+  $('kalori').textContent = angka(km * berat * 0.5, 0);
+  $('menit').textContent = angka(w.jalan / 60, 0);
+  $('irama').textContent = Date.now() - terakhir < 2500 ? irama() : 0;
+  const minggu = [6, 5, 4, 3, 2, 1, 0].map(kunciTanggal);
+  const cepat = hariMinggu().reduce((n, t) => n + (waktu[t] ? waktu[t].cepat : 0), 0) / 60;
+  $('who').value = Math.min(150, cepat);
+  $('teksWho').textContent = angka(cepat, 0) + ' dari 150 menit jalan cepat (sekitar 100 langkah per menit atau lebih).';
+  const nilai = minggu.map(t => riwayat[t] || 0), puncakGrafik = Math.max(target, ...nilai);
+  $('grafik').innerHTML = minggu.map((t, i) => '<div>' + nilai[i] + '<i style="height:' + Math.round(nilai[i] / puncakGrafik * 90) + 'px"></i>' +
+    new Date(t + 'T00:00').toLocaleDateString('id-ID', {weekday: 'short'}) + '</div>').join('');
+  const ada = minggu.filter(t => riwayat[t] !== undefined);
+  $('ringkas').textContent = 'Rata-rata ' + angka(nilai.reduce((a, b) => a + b) / (ada.length || 1), 0) + ' langkah per hari tercatat. Target tercapai ' + nilai.filter(n => n >= target).length + ' hari.';
+}
+
+// Target otomatis: tujuan menurut usia, dinaikkan bertahap dari kebiasaan 7 hari sebelumnya
+function bacaLahir() {
+  let x = $('lahir').value.replace(/\D/g, '');
+  if (x.length !== 6 && x.length !== 8) return null;
+  const hr = +x.slice(0, 2), bl = +x.slice(2, 4), kini = new Date();
+  let th = +x.slice(4);
+  if (x.length === 6) th += th > kini.getFullYear() % 100 ? 1900 : 2000;
+  const d = new Date(th, bl - 1, hr);
+  if (d.getDate() !== hr || d.getMonth() !== bl - 1 || d > kini || th < 1900) return null;
+  let bulan = (kini.getFullYear() - th) * 12 + kini.getMonth() - (bl - 1) - (kini.getDate() < hr ? 1 : 0);
+  return {teks: x.slice(0, 2) + '-' + x.slice(2, 4) + '-' + th, tahun: Math.floor(bulan / 12), bulan: bulan % 12};
+}
+
+// Senin sampai hari ini
+function hariMinggu() {
+  const ke = (new Date().getDay() + 6) % 7;
+  return Array.from({length: ke + 1}, (_, i) => kunciTanggal(ke - i));
+}
+
+const fmt = n => Math.round(n).toLocaleString('id-ID');
+
+function aturTarget() {
+  const lahir = bacaLahir(), berat = Number($('berat').value), tinggi = Number($('tinggi').value);
+  if (lahir) $('lahir').value = lahir.teks;
+  const usia = lahir ? lahir.tahun : 0;
+  const perHari = usia >= 60 ? 6000 : 8000, mingguan = perHari * 7;
+  const hariIni = hariMinggu(), sudah = hariIni.reduce((n, t) => n + (riwayat[t] || 0), 0);
+  const sisaHari = 8 - hariIni.length;
+  const perlu = Math.ceil((mingguan - (sudah - (riwayat[hari] || 0))) / sisaHari);
+  // kejar ketertinggalan dibatasi 1,5 kali jatah normal
+  $('target').value = Math.max(0, Math.min(perlu, perHari * 1.5));
+  $('pm').value = Math.min(100, sudah / mingguan * 100);
+  let teks;
+  if (!usia) teks = ($('lahir').value ? 'Tanggal lahir tidak valid. ' : '') + 'Isi tanggal lahir 6 angka, tinggi, dan berat badan.';
+  else if (usia < 18) teks = 'Anjuran WHO usia 5–17 tahun: aktif minimal 60 menit setiap hari. Target langkah aplikasi ini khusus dewasa.';
+  else {
+    teks = 'Berdasarkan usia ' + lahir.tahun + ' tahun ' + lahir.bulan + ' bulan';
+    if (berat && tinggi) teks += ', tinggi ' + tinggi + ' cm dan berat ' + berat + ' kg (IMT ' + (berat / Math.pow(tinggi / 100, 2)).toFixed(1) + ')';
+    teks += ': target anda ' + fmt(mingguan) + ' langkah per minggu, rata-rata ' + fmt(perHari) + ' per hari. WHO: minimal 150 menit jalan cepat per minggu, dan latihan otot 2 hari.';
+    if (usia >= 65) teks += ' Tambahkan latihan keseimbangan dan kekuatan 3 hari per minggu.';
+  }
+  $('saran').textContent = teks;
+  $('teksMinggu').textContent = fmt(sudah) + ' dari ' + fmt(mingguan) + ' langkah. Sisa ' + fmt(Math.max(0, mingguan - sudah)) + ', sekitar ' + fmt(Math.max(0, perlu)) + ' per hari sampai Minggu. Naikkan bertahap, jangan dipaksakan.';
+}
+
 function tampil() {
+  aturTarget();
   riwayat[hari] = langkah;
   const target = Number($('target').value) || 1200;
   const n = langkah.toLocaleString('id-ID');
@@ -74,6 +187,7 @@ function tampil() {
   $('pesan').textContent = 'Anda sudah berjalan sebanyak ' + n + ' langkah kaki hari ini. ' + (cukup
     ? 'Insyaa Allah tubuh anda sehat dan bugar. Target jalan kaki harian sudah terpenuhi, alhamdulillah!'
     : 'Anda kurang bergerak hari ini. Silakan berjalan kaki sekitar ' + (target - langkah).toLocaleString('id-ID') + ' langkah lagi agar anda lebih sehat.');
+  tampilSehat(target);
   $('riwayat').innerHTML = Object.keys(riwayat).sort().reverse().map(t => {
     const tgl = new Date(t + 'T00:00').toLocaleDateString('id-ID', {weekday:'short', day:'numeric', month:'short'});
     return '<li><span>' + tgl + '</span><b>' + riwayat[t].toLocaleString('id-ID') + (riwayat[t] >= target ? ' ✅' : '') + '</b></li>';
@@ -85,6 +199,7 @@ function simpan(paksa) {
   try {
     riwayat[hari] = langkah;
     localStorage.setItem('riwayat', JSON.stringify(riwayat));
+    localStorage.setItem('waktu', JSON.stringify(waktu));
     berubah = false;
   } catch (e) { $('status').textContent = 'Gagal menyimpan di HP ini.'; }
 }
@@ -111,6 +226,7 @@ function gerak(e) {
   } else if (halus > ambang && kini - terakhir > 270) {
     diAtas = true;
     puncak = halus;
+    catatWaktu(kini - terakhir);
     terakhir = kini;
     langkah++;
     berubah = true;
@@ -156,23 +272,22 @@ $('mulai').onclick = async () => {
 $('reset').onclick = () => {
   if (!confirm('Hapus hitungan langkah hari ini?')) return;
   cekGantiHari();
-  langkah = 0; calon = 0;
+  langkah = 0; delete waktu[hari]; jedaAkhir = [];
   tampil(); simpan(true);
 };
 
 try { $('peka').value = localStorage.getItem('peka') || '0.6'; } catch (e) {}
 $('peka').onchange = () => { try { localStorage.setItem('peka', $('peka').value); } catch (e) {} };
 
-$('target').onchange = () => {
-  try { localStorage.setItem('target2', $('target').value); } catch (e) {}
-  tampil();
-};
-try { $('target').value = localStorage.getItem('target2') || 1200; } catch (e) {}
+['lahir', 'berat', 'tinggi'].forEach(id => {
+  try { $(id).value = localStorage.getItem(id) || ''; } catch (e) {}
+  $(id).onchange = () => { try { localStorage.setItem(id, $(id).value); } catch (e) {} tampil(); };
+});
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) simpan(); else if (aktif) jagaLayar();
 });
-setInterval(() => { cekGantiHari(); simpan(); }, 10000);
+setInterval(() => { cekGantiHari(); simpan(); if (aktif) tampil(); }, 3000);
 
 try { riwayat = JSON.parse(localStorage.getItem('riwayat')) || {}; } catch (e) {}
 langkah = riwayat[hari] || 0;
