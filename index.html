@@ -37,14 +37,14 @@
     <button id="reset" class="kedua" disabled>Reset</button>
   </div>
   <div id="pesan"></div>
-  <label>Target harian <input id="target" type="number" min="1000" step="500" value="7000"></label>
+  <label>Target harian <input id="target" type="number" min="100" step="100" value="1200"></label>
   <h2>Riwayat harian</h2>
   <ul id="riwayat"></ul>
 </main>
 <script>
 const $ = id => document.getElementById(id);
 let riwayat = {}, langkah = 0, hari = tanggalKini(), aktif = false;
-let rata = 9.8, halus = 0, diAtas = false, terakhir = 0, calon = 0, adaSensor = false;
+let rata = 9.8, halus = 0, diAtas = false, terakhir = 0, calon = 0, adaSensor = false, puncak = 0, kuat = 1.5;
 let berubah = false, kunciLayar = null;
 
 function tanggalKini() {
@@ -62,7 +62,7 @@ function cekGantiHari() {
 
 function tampil() {
   riwayat[hari] = langkah;
-  const target = Number($('target').value) || 7000;
+  const target = Number($('target2').value) || 1200;
   const n = langkah.toLocaleString('id-ID');
   $('angka').textContent = n;
   $('cincin').style.setProperty('--p', Math.min(100, langkah / target * 100) + '%');
@@ -93,24 +93,26 @@ function gerak(e) {
   if (!adaSensor) { adaSensor = true; $('status').textContent = 'Menghitung… silakan berjalan.'; }
   cekGantiHari();
   const besar = Math.hypot(a.x, a.y, a.z);
-  rata = rata * 0.95 + besar * 0.05;
-  halus = halus * 0.7 + (besar - rata) * 0.3;
+  rata += (besar - rata) * 0.04;            // gravitasi (dasar)
+  halus += (besar - rata - halus) * 0.35;   // getaran yang sudah dihaluskan
   const kini = Date.now();
   $('getar').textContent = Math.abs(halus).toFixed(1);
-  if (!diAtas && halus > 0.9) {
+  // ambang mengikuti kekuatan ayunan, antara 0.6 dan 2
+  const ambang = Math.min(2, Math.max(0.6, kuat * 0.4));
+  if (diAtas) {
+    puncak = Math.max(puncak, halus);
+    if (halus < 0) { diAtas = false; kuat = kuat * 0.7 + puncak * 0.3; }
+  } else if (halus > ambang && kini - terakhir > 280) {
     diAtas = true;
-    const jeda = kini - terakhir;
-    if (jeda < 300) return;
+    puncak = halus;
+    calon = kini - terakhir < 2000 ? calon + 1 : 1;
     terakhir = kini;
-    // baru dihitung setelah 4 langkah beruntun, agar guncangan sesaat diabaikan
-    calon = jeda < 1500 ? calon + 1 : 1;
-    if (calon >= 4) {
-      langkah += calon === 4 ? 4 : 1;
+    // langkah ke-1 ditahan sampai ada langkah ke-2, sesudahnya langsung dihitung
+    if (calon >= 2) {
+      langkah += calon === 2 ? 2 : 1;
       berubah = true;
       tampil();
     }
-  } else if (diAtas && halus < 0.3) {
-    diAtas = false;
   }
 }
 
@@ -156,11 +158,11 @@ $('reset').onclick = () => {
   tampil(); simpan(true);
 };
 
-$('target').onchange = () => {
-  try { localStorage.setItem('target', $('target').value); } catch (e) {}
+$('target2').onchange = () => {
+  try { localStorage.setItem('target2', $('target2').value); } catch (e) {}
   tampil();
 };
-try { $('target').value = localStorage.getItem('target') || 7000; } catch (e) {}
+try { $('target2').value = localStorage.getItem('target2') || 1200; } catch (e) {}
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) simpan(); else if (aktif) jagaLayar();
