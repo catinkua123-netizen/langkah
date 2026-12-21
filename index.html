@@ -150,6 +150,8 @@ function hariMinggu() {
 }
 
 const fmt = n => Math.round(n).toLocaleString('id-ID');
+// jarak: panjang langkah diperkirakan 0,414 x tinggi badan
+const keKm = n => (n * (Number($('tinggi').value) || 160) * 0.414 / 100000).toLocaleString('id-ID', {maximumFractionDigits: 1});
 
 function aturTarget() {
   const lahir = bacaLahir(), berat = Number($('berat').value), tinggi = Number($('tinggi').value);
@@ -168,11 +170,11 @@ function aturTarget() {
   else {
     teks = 'Berdasarkan usia ' + lahir.tahun + ' tahun ' + lahir.bulan + ' bulan';
     if (berat && tinggi) teks += ', tinggi ' + tinggi + ' cm dan berat ' + berat + ' kg (IMT ' + (berat / Math.pow(tinggi / 100, 2)).toFixed(1) + ')';
-    teks += ': target anda ' + fmt(mingguan) + ' langkah per minggu, rata-rata ' + fmt(perHari) + ' per hari. WHO: minimal 150 menit jalan cepat per minggu, dan latihan otot 2 hari.';
+    teks += ': target anda ' + fmt(mingguan) + ' langkah (sekitar ' + keKm(mingguan) + ' km) per minggu, rata-rata ' + fmt(perHari) + ' langkah (sekitar ' + keKm(perHari) + ' km) per hari. WHO: minimal 150 menit jalan cepat per minggu, dan latihan otot 2 hari.';
     if (usia >= 65) teks += ' Tambahkan latihan keseimbangan dan kekuatan 3 hari per minggu.';
   }
   $('saran').textContent = teks;
-  $('teksMinggu').textContent = fmt(sudah) + ' dari ' + fmt(mingguan) + ' langkah. Sisa ' + fmt(Math.max(0, mingguan - sudah)) + ', sekitar ' + fmt(Math.max(0, perlu)) + ' per hari sampai Minggu. Naikkan bertahap, jangan dipaksakan.';
+  $('teksMinggu').textContent = fmt(sudah) + ' dari ' + fmt(mingguan) + ' langkah (' + keKm(sudah) + ' km). Sisa ' + fmt(Math.max(0, mingguan - sudah)) + ' (' + keKm(Math.max(0, mingguan - sudah)) + ' km), sekitar ' + fmt(Math.max(0, perlu)) + ' per hari sampai Minggu. Naikkan bertahap, jangan dipaksakan.';
 }
 
 function tampil() {
@@ -245,7 +247,6 @@ async function jagaLayar() {
 function berhenti() {
   aktif = false;
   window.removeEventListener('devicemotion', gerak);
-  if (kunciLayar) kunciLayar.release().catch(() => {});
   $('mulai').textContent = 'Mulai';
   $('status').textContent = 'Berhenti.';
   simpan();
@@ -285,7 +286,7 @@ $('peka').onchange = () => { try { localStorage.setItem('peka', $('peka').value)
 });
 
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) simpan(); else if (aktif) jagaLayar();
+  if (document.hidden) simpan(); else jagaLayar();
 });
 setInterval(() => { cekGantiHari(); simpan(); if (aktif) tampil(); }, 3000);
 
@@ -295,6 +296,9 @@ $('mulai').disabled = $('reset').disabled = false;
 $('status').textContent = 'Tekan Mulai lalu berjalan.';
 tampil();
 window.addEventListener('pagehide', () => simpan());
+jagaLayar();
+// cadangan: sebagian browser baru mengizinkan setelah layar disentuh
+document.addEventListener('click', () => { if (!kunciLayar || kunciLayar.released) jagaLayar(); });
 </script>
 </body>
 </html>
