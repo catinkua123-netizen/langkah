@@ -62,7 +62,7 @@ function cekGantiHari() {
 
 function tampil() {
   riwayat[hari] = langkah;
-  const target = Number($('target2').value) || 1200;
+  const target = Number($('target').value) || 1200;
   const n = langkah.toLocaleString('id-ID');
   $('angka').textContent = n;
   $('cincin').style.setProperty('--p', Math.min(100, langkah / target * 100) + '%');
@@ -158,11 +158,11 @@ $('reset').onclick = () => {
   tampil(); simpan(true);
 };
 
-$('target2').onchange = () => {
-  try { localStorage.setItem('target2', $('target2').value); } catch (e) {}
+$('target').onchange = () => {
+  try { localStorage.setItem('target2', $('target').value); } catch (e) {}
   tampil();
 };
-try { $('target2').value = localStorage.getItem('target2') || 1200; } catch (e) {}
+try { $('target').value = localStorage.getItem('target2') || 1200; } catch (e) {}
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) simpan(); else if (aktif) jagaLayar();
