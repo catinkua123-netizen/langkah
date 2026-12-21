@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Langkah Sehat</title>
+<style>
+  :root{color-scheme:light;--latar:#eef6f2;--tinta:#12352f;--hijau:#0f7b5f;--muda:#cfe7dc;--jingga:#b4530f}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--latar);color:var(--tinta);font-family:system-ui,sans-serif}
+  main{max-width:420px;margin:auto;padding:20px 16px 40px;text-align:center}
+  h1{font-size:1.3rem;margin:0 0 16px}
+  #cincin{width:240px;height:240px;margin:auto;border-radius:50%;display:grid;place-content:center;
+    background:radial-gradient(closest-side,var(--latar) 84%,transparent 85%),conic-gradient(var(--hijau) var(--p,0%),var(--muda) 0)}
+  #angka{font-size:4rem;font-weight:800;line-height:1}
+  #status{min-height:1.4em;font-size:.9rem}
+  .tombol{display:flex;gap:10px}
+  button{flex:1;padding:16px;font-size:1.05rem;font-weight:700;border:2px solid var(--hijau);border-radius:14px;background:var(--hijau);color:#fff}
+  button.kedua{background:transparent;color:var(--hijau)}
+  button:disabled{opacity:.5}
+  #pesan{margin:18px 0;padding:14px;border-radius:14px;background:#fff;border-left:6px solid var(--jingga);text-align:left;line-height:1.5}
+  #pesan.cukup{border-color:var(--hijau);background:var(--muda)}
+  label{font-size:.9rem}
+  input{width:90px;padding:8px;font-size:1rem;border:1px solid var(--hijau);border-radius:8px}
+  ul{list-style:none;padding:0;text-align:left}
+  li{display:flex;justify-content:space-between;padding:12px 4px;border-bottom:1px solid var(--muda)}
+</style>
+</head>
+<body>
+<main>
+  <h1>Langkah Sehat</h1>
+  <div id="cincin"><div id="angka">0</div><div>langkah hari ini</div></div>
+  <p id="status">Memuat data…</p>
+  <p><small>Getaran sensor: <b id="getar">-</b> · Layar: <b id="layar">belum ditahan</b></small></p>
+  <div class="tombol">
+    <button id="mulai" disabled>Mulai</button>
+    <button id="reset" class="kedua" disabled>Reset</button>
+  </div>
+  <div id="pesan"></div>
+  <label>Target harian <input id="target" type="number" min="1000" step="500" value="7000"></label>
+  <h2>Riwayat harian</h2>
+  <ul id="riwayat"></ul>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let riwayat = {}, langkah = 0, hari = tanggalKini(), aktif = false;
+let rata = 9.8, halus = 0, diAtas = false, terakhir = 0, calon = 0, adaSensor = false;
+let berubah = false, kunciLayar = null;
+
+function tanggalKini() {
+  const d = new Date(), dua = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + dua(d.getMonth() + 1) + '-' + dua(d.getDate());
+}
+
+function cekGantiHari() {
+  if (tanggalKini() === hari) return;
+  simpan(true);
+  hari = tanggalKini();
+  langkah = riwayat[hari] || 0;
+  tampil();
+}
+
+function tampil() {
+  riwayat[hari] = langkah;
+  const target = Number($('target').value) || 7000;
+  const n = langkah.toLocaleString('id-ID');
+  $('angka').textContent = n;
+  $('cincin').style.setProperty('--p', Math.min(100, langkah / target * 100) + '%');
+  const cukup = langkah >= target;
+  $('pesan').className = cukup ? 'cukup' : '';
+  $('pesan').textContent = 'Anda sudah berjalan sebanyak ' + n + ' langkah kaki hari ini. ' + (cukup
+    ? 'Insyaa Allah tubuh anda sehat dan bugar. Target jalan kaki harian sudah terpenuhi, alhamdulillah!'
+    : 'Anda kurang bergerak hari ini. Silakan berjalan kaki sekitar ' + (target - langkah).toLocaleString('id-ID') + ' langkah lagi agar anda lebih sehat.');
+  $('riwayat').innerHTML = Object.keys(riwayat).sort().reverse().map(t => {
+    const tgl = new Date(t + 'T00:00').toLocaleDateString('id-ID', {weekday:'short', day:'numeric', month:'short'});
+    return '<li><span>' + tgl + '</span><b>' + riwayat[t].toLocaleString('id-ID') + (riwayat[t] >= target ? ' ✅' : '') + '</b></li>';
+  }).join('');
+}
+
+function simpan(paksa) {
+  if (!berubah && !paksa) return;
+  try {
+    riwayat[hari] = langkah;
+    localStorage.setItem('riwayat', JSON.stringify(riwayat));
+    berubah = false;
+  } catch (e) { $('status').textContent = 'Gagal menyimpan di HP ini.'; }
+}
+
+// Deteksi langkah: cari puncak getaran pada sensor akselerometer
+function gerak(e) {
+  const a = e.accelerationIncludingGravity;
+  if (!a || a.x === null) return;
+  if (!adaSensor) { adaSensor = true; $('status').textContent = 'Menghitung… silakan berjalan.'; }
+  cekGantiHari();
+  const besar = Math.hypot(a.x, a.y, a.z);
+  rata = rata * 0.95 + besar * 0.05;
+  halus = halus * 0.7 + (besar - rata) * 0.3;
+  const kini = Date.now();
+  $('getar').textContent = Math.abs(halus).toFixed(1);
+  if (!diAtas && halus > 0.9) {
+    diAtas = true;
+    const jeda = kini - terakhir;
+    if (jeda < 300) return;
+    terakhir = kini;
+    // baru dihitung setelah 4 langkah beruntun, agar guncangan sesaat diabaikan
+    calon = jeda < 1500 ? calon + 1 : 1;
+    if (calon >= 4) {
+      langkah += calon === 4 ? 4 : 1;
+      berubah = true;
+      tampil();
+    }
+  } else if (diAtas && halus < 0.3) {
+    diAtas = false;
+  }
+}
+
+async function jagaLayar() {
+  try {
+    kunciLayar = await navigator.wakeLock.request('screen');
+    $('layar').textContent = 'tetap menyala';
+    kunciLayar.addEventListener('release', () => $('layar').textContent = 'belum ditahan');
+  } catch (e) { $('layar').textContent = 'gagal ditahan'; }
+}
+
+function berhenti() {
+  aktif = false;
+  window.removeEventListener('devicemotion', gerak);
+  if (kunciLayar) kunciLayar.release().catch(() => {});
+  $('mulai').textContent = 'Mulai';
+  $('status').textContent = 'Berhenti.';
+  simpan();
+}
+
+$('mulai').onclick = async () => {
+  if (aktif) return berhenti();
+  if (!window.DeviceMotionEvent) { $('status').textContent = 'Perangkat ini tidak mendukung sensor gerak.'; return; }
+  if (DeviceMotionEvent.requestPermission) { // iPhone
+    try {
+      if (await DeviceMotionEvent.requestPermission() !== 'granted') throw 0;
+    } catch (e) { $('status').textContent = 'Izin sensor gerak ditolak.'; return; }
+  }
+  aktif = true; adaSensor = false; calon = 0;
+  window.addEventListener('devicemotion', gerak);
+  $('mulai').textContent = 'Berhenti';
+  $('status').textContent = 'Mencari sensor…';
+  jagaLayar();
+  setTimeout(() => {
+    if (aktif && !adaSensor) $('status').textContent = 'Sensor tidak terbaca. Coba buka lewat Chrome di HP Android.';
+  }, 3000);
+};
+
+$('reset').onclick = () => {
+  if (!confirm('Hapus hitungan langkah hari ini?')) return;
+  cekGantiHari();
+  langkah = 0; calon = 0;
+  tampil(); simpan(true);
+};
+
+$('target').onchange = () => {
+  try { localStorage.setItem('target', $('target').value); } catch (e) {}
+  tampil();
+};
+try { $('target').value = localStorage.getItem('target') || 7000; } catch (e) {}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) simpan(); else if (aktif) jagaLayar();
+});
+setInterval(() => { cekGantiHari(); simpan(); }, 10000);
+
+try { riwayat = JSON.parse(localStorage.getItem('riwayat')) || {}; } catch (e) {}
+langkah = riwayat[hari] || 0;
+$('mulai').disabled = $('reset').disabled = false;
+$('status').textContent = 'Tekan Mulai lalu berjalan.';
+tampil();
+window.addEventListener('pagehide', () => simpan());
+</script>
+</body>
+</html>
