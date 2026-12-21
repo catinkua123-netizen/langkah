@@ -68,27 +68,24 @@
   #grafik i{border-radius:4px 4px 0 0}
   select{padding:8px 12px;border-radius:10px;border:1px solid var(--muda);background:#fff;font-family:inherit}
   li{margin-bottom:8px;padding:12px 16px}
-  /* layar digital */
-  #cincin{display:block;width:100%;height:auto;margin:20px 0 12px;padding:18px 18px 14px;border-radius:14px;
-    background:#c7d1bd;border:6px solid #222a27;color:#1b241c;font-size:.8rem}
+  /* empat anjuran dalam satu kotak */
+  .daftar{margin-top:8px;background:var(--latar);border-radius:12px;padding:0 14px}
+  .hasil{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:10px 0}
+  .hasil+.hasil{border-top:1px solid var(--muda)}
+  .hasil>span:last-child{text-align:right}
+  .hasil b{font-size:1rem;font-weight:600}
+  .hasil small{display:inline-block;min-width:6.2em;font-size:.78rem;color:var(--abu)}
+  /* jam digital */
+  #cincin{display:grid;grid-template-columns:1fr auto;align-items:end;column-gap:12px;width:100%;height:auto;margin:16px 0 10px;
+    padding:20px 22px 18px;border-radius:18px;background:linear-gradient(160deg,#223a33,#101c19);color:#a9c4ba;
+    font-size:.8rem;text-align:left;box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 8px 20px rgba(16,28,25,.18)}
   #angka{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-  #lcd svg{display:block;width:100%;max-width:250px;margin:0 auto 10px;fill:#1b241c}
-  #lcd .mati{opacity:.08}
-  #bar{height:8px;margin-top:10px;
-    background:repeating-linear-gradient(90deg,transparent 0 8px,#c7d1bd 8px 11px),linear-gradient(90deg,#1b241c var(--p,0%),rgba(27,36,28,.12) 0)}
-  /* kaca bening, hanya pada penghitung */
-  #cincin{position:relative;isolation:isolate;overflow:hidden;border:0;border-radius:22px;padding:56px 34px 40px;color:rgba(255,255,255,.75);
-    background:radial-gradient(ellipse at 15% 20%,#8d9296,transparent 45%),radial-gradient(ellipse at 90% 30%,#6f665c,transparent 40%),
-      linear-gradient(180deg,#3b4044 0 72%,#777b7e 73%,#2a2d30)}
-  /* balok kaca: isi nyaris bening, tepi tebal berkilau */
-  #cincin::before{content:"";position:absolute;inset:14px 16px;z-index:-1;border-radius:20px;
-    background:linear-gradient(125deg,rgba(255,255,255,.16),rgba(255,255,255,0) 32% 72%,rgba(255,255,255,.1));
-    border:2px solid rgba(255,255,255,.75);
-    box-shadow:inset 0 0 0 5px rgba(255,255,255,.08),inset 0 0 0 6px rgba(255,255,255,.35),inset 8px 0 14px -6px rgba(255,255,255,.7),
-      inset -8px 0 14px -6px rgba(255,255,255,.5),inset 0 -10px 16px -8px rgba(255,255,255,.7),0 16px 24px rgba(0,0,0,.45)}
-  #lcd svg{fill:#fff;filter:drop-shadow(0 0 4px rgba(255,255,255,.55))}
-  #lcd .mati{opacity:0}
-  #bar{height:4px;background:linear-gradient(90deg,#fff var(--p,0%),rgba(255,255,255,.2) 0)}
+  #lcd{grid-column:2;grid-row:1}
+  #cincin>div:nth-child(3){grid-column:1;grid-row:1}
+  #lcd svg{display:block;height:52px;width:auto;fill:#eafff6}
+  #lcd .mati{opacity:.06}
+  #bar{grid-column:1/-1;height:4px;margin-top:14px;border-radius:4px;
+    background:linear-gradient(90deg,#7fd8b5 var(--p,0%),rgba(255,255,255,.12) 0)}
 </style>
 </head>
 <body>
@@ -212,7 +209,7 @@ const fmt = n => Math.round(n).toLocaleString('id-ID');
 const keKm = n => (n * (Number($('tinggi').value) || 160) * 0.414 / 100000).toLocaleString('id-ID', {maximumFractionDigits: 1});
 
 function aturTarget() {
-  const lahir = bacaLahir(), berat = Number($('berat').value), tinggi = Number($('tinggi').value);
+  const lahir = bacaLahir();
   if (lahir) $('lahir').value = lahir.teks;
   const usia = lahir ? lahir.tahun : 0;
   const perHari = usia >= 60 ? 6000 : 8000, mingguan = perHari * 7;
@@ -225,13 +222,14 @@ function aturTarget() {
   let teks;
   if (!usia) teks = ($('lahir').value ? 'Tanggal lahir tidak valid. ' : '') + 'Isi tanggal lahir 6 angka, tinggi, dan berat badan.';
   else if (usia < 18) teks = 'Anjuran WHO usia 5–17 tahun: aktif minimal 60 menit setiap hari. Target langkah aplikasi ini khusus dewasa.';
-  else {
-    teks = 'Berdasarkan usia ' + lahir.tahun + ' tahun ' + lahir.bulan + ' bulan';
-    if (berat && tinggi) teks += ', tinggi ' + tinggi + ' cm dan berat ' + berat + ' kg (IMT ' + (berat / Math.pow(tinggi / 100, 2)).toFixed(1) + ')';
-    teks += ': target anda ' + fmt(mingguan) + ' langkah (sekitar ' + keKm(mingguan) + ' km) per minggu, rata-rata ' + fmt(perHari) + ' langkah (sekitar ' + keKm(perHari) + ' km) per hari. WHO: minimal 150 menit jalan cepat per minggu, dan latihan otot 2 hari.';
-    if (usia >= 65) teks += ' Tambahkan latihan keseimbangan dan kekuatan 3 hari per minggu.';
-  }
-  $('saran').textContent = teks;
+  if (usia >= 18) {
+    const baris = (judul, nilai, ket) => '<div class="hasil"><span>' + judul + '</span><span><b>' + nilai + '</b> <small>' + ket + '</small></span></div>';
+    $('saran').innerHTML = 'Berdasarkan keterangan diri anda, anjurannya:<div class="daftar">' +
+      baris('Per minggu', fmt(mingguan) + ' langkah', keKm(mingguan) + ' km') +
+      baris('Per hari', fmt(perHari) + ' langkah', keKm(perHari) + ' km') +
+      baris('Langkah cepat', '150 menit', 'per minggu') +
+      baris('Latihan otot', '60 menit', 'per minggu') + '</div>';
+  } else $('saran').textContent = teks;
   $('teksMinggu').textContent = fmt(sudah) + ' dari ' + fmt(mingguan) + ' langkah (' + keKm(sudah) + ' km). Sisa ' + fmt(Math.max(0, mingguan - sudah)) + ' (' + keKm(Math.max(0, mingguan - sudah)) + ' km), sekitar ' + fmt(Math.max(0, perlu)) + ' per hari sampai Minggu. Naikkan bertahap, jangan dipaksakan.';
 }
 
@@ -241,8 +239,8 @@ const SEGMEN = ['8,2 12,0 32,0 36,2 32,6 12,6', '38,4 40,8 40,32 37,35 34,30 34,
 const ANGKA = ['012345', '12', '01346', '01236', '1256', '02356', '023456', '012', '0123456', '012356'];
 
 function gambarDigit(n) {
-  const teks = String(n).padStart(5, ' '); // minimal 5 digit, bertambah sendiri
-  $('lcd').innerHTML = '<svg viewBox="0 0 ' + teks.length * 48 + ' 72">' + teks.split('').map((d, i) =>
+  const teks = String(n); // rata kanan, digit bertambah ke kiri
+  $('lcd').innerHTML = '<svg preserveAspectRatio="xMaxYMid meet" viewBox="0 0 ' + (teks.length * 48 - 8) + ' 72">' + teks.split('').map((d, i) =>
     '<g transform="translate(' + i * 48 + ')">' + SEGMEN.map((p, k) =>
       '<polygon points="' + p + '"' + (d !== ' ' && ANGKA[d].includes(k) ? '' : ' class="mati"') + '/>').join('') + '</g>').join('') + '</svg>';
 }
