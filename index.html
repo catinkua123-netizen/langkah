@@ -33,11 +33,25 @@
   #grafik{display:flex;align-items:flex-end;gap:6px;height:130px}
   #grafik div{flex:1;text-align:center;font-size:.7rem}
   #grafik i{display:block;background:var(--hijau);border-radius:6px 6px 0 0}
+  #profil{margin-top:0;border-top:6px solid var(--hijau);box-shadow:0 4px 14px rgba(15,123,95,.15)}
+  .isian{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .isian label{font-size:.8rem;font-weight:600}
+  .isian .lebar{grid-column:1/-1}
+  .isian input{display:block;width:100%;margin-top:4px;padding:12px;font-size:1.1rem;border:2px solid var(--muda);border-radius:10px;background:var(--latar);color:var(--tinta)}
+  .isian input:focus{outline:none;border-color:var(--hijau)}
+  #saran{margin:10px 0 0;font-size:.9rem}
 </style>
 </head>
 <body>
 <main>
   <h1>Langkah Sehat</h1>
+  <section id="profil"><h2>Data tubuh anda</h2>
+    <div class="isian">
+      <label class="lebar">Tanggal lahir (ketik 6 angka)<input id="lahir" type="text" inputmode="numeric" maxlength="10" placeholder="Contoh: 280582"></label>
+      <label>Tinggi (cm)<input id="tinggi" type="number" inputmode="numeric" placeholder="165"></label>
+      <label>Berat (kg)<input id="berat" type="number" inputmode="numeric" placeholder="70"></label>
+    </div>
+    <p id="saran"></p></section>
   <div id="cincin"><div id="angka">0</div><div>langkah hari ini</div></div>
   <p id="status">Memuat data…</p>
   <p><small>Getaran sensor: <b id="getar">-</b> · Layar: <b id="layar">belum ditahan</b></small></p>
@@ -62,11 +76,6 @@
     <option value="0.9">Rendah</option><option value="0.6" selected>Sedang</option><option value="0.35">Tinggi</option>
   </select></label></p>
   <input id="target" type="hidden" value="8000">
-  <h2>Data tubuh</h2>
-    <label>Tanggal lahir <input id="lahir" type="text" inputmode="numeric" maxlength="10" placeholder="280582" style="width:130px"></label><br><br>
-    <label>Berat (kg) <input id="berat" type="number" inputmode="numeric"></label><br><br>
-    <label>Tinggi (cm) <input id="tinggi" type="number" inputmode="numeric"></label><br><br>
-    <p id="saran"></p></section>
   <p><small>Aplikasi ini alat bantu, bukan alat medis. Hentikan jalan dan periksa ke dokter jika nyeri dada, sesak, atau pusing.</small></p>
   <h2>Riwayat harian</h2>
   <ul id="riwayat"></ul>
